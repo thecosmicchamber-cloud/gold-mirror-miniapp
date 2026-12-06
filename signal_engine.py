@@ -90,7 +90,7 @@ def compute_indicators(df: pd.DataFrame) -> pd.DataFrame:
     typical_price = (df["High"] + df["Low"] + df["Close"]) / 3
     vol = df["Volume"].replace(0, 1)
     df["TP_Vol"] = typical_price * vol
-    df["VWAP"] = df.groupby("Date")["TP_Vol"].cumsum() / df.groupby("Date")["Volume"].replace(0, 1).cumsum()
+   df["VWAP"] = df.groupby("Date")["TP_Vol"].cumsum() / df.groupby("Date")["Volume"].cumsum().replace(0, 1)
     return df
 
 
