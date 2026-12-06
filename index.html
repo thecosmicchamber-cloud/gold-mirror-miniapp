@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gold Mirror Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0b0716; color: #ffffff; display: flex; justify-content: center; min-height: 100vh; }
+    .app-container {
+      width: 100%; max-width: 430px; min-height: 100vh; padding: 16px;
+      background: linear-gradient(180deg, #160d2e 0%, #0d081c 100%);
+      display: flex; flex-direction: column; justify-content: space-between;
+      border-left: 1px solid #2a1b54; border-right: 1px solid #2a1b54;
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; border-bottom: 1px solid rgba(168, 85, 247, 0.2);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #9333ea, #ec4899);
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .status-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 12px 0; font-size: 12px; color: #c4b5fd;
+    }
+    .dot { height: 8px; width: 8px; background: #22c55e; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .badge {
+      background: rgba(147, 51, 234, 0.25); border: 1px solid #9333ea;
+      padding: 4px 10px; border-radius: 20px; font-weight: 600; color: #e9d5ff;
+    }
+    .card {
+      background: radial-gradient(circle at top, #271554 0%, #140b2e 85%);
+      border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 20px; padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .asset-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0, 0, 0, 0.3); padding: 10px 14px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .asset-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .tf-select {
+      background: #2e1866; color: #fff; border: 1px solid #7e22ce;
+      padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 13px;
+    }
+    .scanner-box { text-align: center; padding: 20px 0 12px; }
+    .atom {
+      width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 50%;
+      border: 2px dashed #c084fc; display: flex; align-items: center; justify-content: center;
+      font-size: 28px; box-shadow: 0 0 25px rgba(192, 132, 252, 0.35);
+    }
+    .spinning { animation: spin 1.5s linear infinite; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    .status-title { font-size: 17px; font-weight: 700; color: #f3e8ff; }
+    .status-sub { font-size: 12px; color: #a78bfa; margin-top: 4px; }
+    .signal-result {
+      display: none; margin-top: 12px; padding: 14px; border-radius: 14px;
+      text-align: center; border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .signal-buy { background: rgba(34, 197, 94, 0.18); border-color: #22c55e; }
+    .signal-sell { background: rgba(239, 68, 68, 0.18); border-color: #ef4444; }
+    .signal-wait { background: rgba(234, 179, 8, 0.18); border-color: #eab308; }
+    .signal-big { font-size: 21px; font-weight: 800; letter-spacing: 0.5px; }
+    .levels-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
+      font-size: 12px; background: rgba(0, 0, 0, 0.35); padding: 8px; border-radius: 10px;
+    }
+    .levels-grid div span { display: block; color: #a78bfa; font-size: 10px; }
+    .session-strip {
+      display: flex; justify-content: space-between; font-size: 12px;
+      padding: 10px 4px; margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      color: #d8b4fe;
+    }
+    .checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .check-item {
+      background: rgba(15, 9, 32, 0.75); border: 1px solid rgba(168, 85, 247, 0.2);
+      border-radius: 12px; padding: 10px; display: flex; align-items: flex-start; gap: 8px;
+    }
+    .check-icon { font-size: 14px; margin-top: 2px; }
+    .check-title { font-size: 12px; font-weight: 700; color: #f3e8ff; }
+    .check-desc { font-size: 10px; color: #9ca3af; margin-top: 2px; }
+    .scan-btn {
+      width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 14px;
+      background: linear-gradient(90deg, #7e22ce, #c026d3); color: #fff;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 15px rgba(168, 85, 247, 0.4);
+    }
+    .calc-group { margin-top: 12px; }
+    .calc-group label { display: block; font-size: 12px; color: #c4b5fd; margin-bottom: 4px; }
+    .calc-group input {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #6b21a8;
+      background: #120929; color: #fff; font-size: 15px;
+    }
+    .calc-output {
+      margin-top: 16px; padding: 14px; border-radius: 12px; background: rgba(147, 51, 234, 0.2);
+      border: 1px solid #9333ea; text-align: center;
+    }
+    .rule-box { font-size: 13px; line-height: 1.6; color: #e9d5ff; margin-top: 10px; }
+    .rule-box p { margin-bottom: 10px; background: rgba(0,0,0,0.25); padding: 10px; border-radius: 10px; }
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      padding-top: 12px; border-top: 1px solid rgba(168, 85, 247, 0.2); margin-top: 16px;
+    }
+    .nav-btn {
+      background: transparent; border: none; color: #9ca3af; font-size: 12px;
+      font-weight: 600; padding: 8px; border-radius: 10px; cursor: pointer;
+    }
+    .nav-btn.active { background: rgba(147, 51, 234, 0.25); color: #e9d5ff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div>
+      <div class="header">
+        <div class="brand">
+          <div class="brand-icon">👑</div>
+          <span>Gold Mirror BOT</span>
+        </div>
+        <div style="font-size: 12px; color: #c084fc;" id="gmtClock">--:-- GMT</div>
+      </div>
+
+      <div class="status-row">
+        <div><span class="dot"></span>Engine Connected</div>
+        <div class="badge">✨ Institutional Sync</div>
+      </div>
+
+      <div id="tab-signal" class="card">
+        <div class="asset-bar">
+          <div class="asset-name">🥇 XAU/USD <span style="font-size:11px; color:#a78bfa;">(Gold)</span></div>
+          <select id="tfSelect" class="tf-select">
+            <option value="15m" selected>15m</option>
+            <option value="1h">1H</option>
+          </select>
+        </div>
+
+        <div class="scanner-box">
+          <div class="atom" id="atomIcon">⚛️</div>
+          <div class="status-title" id="statusTitle">Ready to Scan Market</div>
+          <div class="status-sub" id="statusSub">Checks DXY, US10Y, Asian Range &amp; VWAP</div>
+        </div>
+
+        <div class="signal-result" id="signalResult">
+          <div class="signal-big" id="signalDirection">WAIT</div>
+          <div style="font-size: 12px; margin-top: 4px;" id="signalReason">Checking mirror alignment...</div>
+          <div class="levels-grid">
+            <div><span>ENTRY</span><strong id="lvlEntry">--</strong></div>
+            <div><span>STOP LOSS</span><strong id="lvlSL" style="color:#f87171;">--</strong></div>
+            <div><span>TAKE PROFIT</span><strong id="lvlTP" style="color:#4ade80;">--</strong></div>
+          </div>
+        </div>
+
+        <div class="session-strip">
+          <span>🕒 Active Session</span>
+          <strong id="sessionLabel">Detecting GMT...</strong>
+        </div>
+
+        <div class="checks-grid">
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">Session Window</div><div class="check-desc">London / NY GMT</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">Gold (C vs O)</div><div class="check-desc">Candle structure</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">DXY Mirror</div><div class="check-desc">Inverse confirmation</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">US10Y Yield</div><div class="check-desc">Bond engine check</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">Asian Range</div><div class="check-desc">00:00–07:00 sweep</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">Silver SMT</div><div class="check-desc">XAG divergence</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">Session VWAP</div><div class="check-desc">Volume equilibrium</div></div></div>
+          <div class="check-item"><div class="check-icon">⏳</div><div><div class="check-title">EWMA Volatility</div><div class="check-desc">Noise &amp; spread filter</div></div></div>
+        </div>
+
+        <button class="scan-btn" onclick="runScan()">⚡ Run Market Analysis</button>
+      </div>
+
+      <div id="tab-calc" class="card hidden">
+        <div class="status-title">🛡️ Exness Risk &amp; Lot Calculator</div>
+        <div class="status-sub">Never risk more than 1%–2% per trade</div>
+        <div class="calc-group">
+          <label>Account Balance (USD)</label>
+          <input type="number" id="balInput" value="100" oninput="calcLot()" />
+        </div>
+        <div class="calc-group">
+          <label>Risk Percentage (%)</label>
+          <input type="number" id="riskInput" value="2" step="0.5" oninput="calcLot()" />
+        </div>
+        <div class="calc-group">
+          <label>Stop-Loss Distance (Dollars on Gold, e.g. 5.0)</label>
+          <input type="number" id="slPointsInput" value="5" step="0.5" oninput="calcLot()" />
+        </div>
+        <div class="calc-output">
+          <div style="font-size:12px; color:#d8b4fe;">Recommended XAU/USD Lot Size</div>
+          <div style="font-size:28px; font-weight:800; margin:4px 0; color:#4ade80;" id="lotResult">0.01 Lots</div>
+          <div style="font-size:12px; color:#c4b5fd;" id="dollarRiskResult">Max Loss at SL: $2.00</div>
+        </div>
+      </div>
+
+      <div id="tab-rules" class="card hidden">
+        <div class="status-title">📜 Master Trading Rules</div>
+        <div class="rule-box">
+          <p><strong>1. Wait for Candle Close:</strong> Never enter until the 15m timer finishes so C vs O is locked.</p>
+          <p><strong>2. Conflict = Wait:</strong> If both Gold and DXY close green (C &gt; O), keep hands off.</p>
+          <p><strong>3. Best Windows (Ghana Time):</strong><br>• London Open: 08:00 – 11:00 GMT<br>• NY Open Trap: 14:30 – 16:00 GMT</p>
+          <p><strong>4. Hard Stop-Loss:</strong> Always place your SL beyond the liquidity sweep wick.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <button class="nav-btn active" id="nav-signal" onclick="switchTab('signal')">⇄ Signal</button>
+      <button class="nav-btn" id="nav-calc" onclick="switchTab('calc')">🧮 Lot Calc</button>
+      <button class="nav-btn" id="nav-rules" onclick="switchTab('rules')">📖 Rules</button>
+    </div>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    function updateGhanaClock() {
+      const now = new Date();
+      const hours = String(now.getUTCHours()).padStart(2, '0');
+      const mins = String(now.getUTCMinutes()).padStart(2, '0');
+      document.getElementById('gmtClock').textContent = hours + ':' + mins + ' GMT';
+
+      const day = now.getUTCDay();
+      const totalMins = now.getUTCHours() * 60 + now.getUTCMinutes();
+      let sessionText = "Off-Peak Session";
+      if (day === 6 || (day === 0 && now.getUTCHours() < 22)) {
+        sessionText = "Weekend (Opens Sun 22:00 GMT)";
+      } else if (totalMins >= 0 && totalMins <= 420) {
+        sessionText = "Asian Range (00:00–07:00)";
+      } else if (totalMins >= 480 && totalMins <= 690) {
+        sessionText = "London Killzone 🔥";
+      } else if (totalMins >= 870 && totalMins <= 990) {
+        sessionText = "NY Open Spike (2:30 PM) ⚡";
+      }
+      document.getElementById('sessionLabel').textContent = sessionText;
+    }
+    setInterval(updateGhanaClock, 1000);
+    updateGhanaClock();
+
+    function switchTab(tab) {
+      ['signal', 'calc', 'rules'].forEach(function(t) {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        document.getElementById('nav-' + t).classList.remove('active');
+      });
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.getElementById('nav-' + tab).classList.add('active');
+    }
+
+    function calcLot() {
+      const bal = parseFloat(document.getElementById('balInput').value) || 0;
+      const riskPct = parseFloat(document.getElementById('riskInput').value) || 0;
+      const slPoints = parseFloat(document.getElementById('slPointsInput').value) || 1;
+      const maxLoss = bal * (riskPct / 100);
+      const rawLot = maxLoss / (slPoints * 100);
+      const safeLot = Math.max(0.01, Math.floor(rawLot * 100) / 100);
+      document.getElementById('lotResult').textContent = safeLot.toFixed(2) + ' Lots';
+      document.getElementById('dollarRiskResult').textContent = 'Max Loss at SL: $' + maxLoss.toFixed(2);
+    }
+    calcLot();
+
+    async function runScan() {
+      const atom = document.getElementById('atomIcon');
+      const title = document.getElementById('statusTitle');
+      const sub = document.getElementById('statusSub');
+      const resultBox = document.getElementById('signalResult');
+      const tf = document.getElementById('tfSelect').value;
+
+      atom.classList.add('spinning');
+      title.textContent = "Scanning Market Data...";
+      sub.textContent = "Checking Gold, DXY, US10Y & Silver...";
+      resultBox.style.display = "none";
+
+      try {
+        const res = await fetch('/api/signal?timeframe=' + tf);
+        if (!res.ok) throw new Error("Server error");
+        const data = await res.json();
+
+        atom.classList.remove('spinning');
+        title.textContent = "Analysis Complete";
+        sub.textContent = "Synced at " + data.session.time_gmt + " (" + data.source + ")";
+        resultBox.style.display = "block";
+
+        if (data.signal === "BUY") {
+          resultBox.className = "signal-result signal-buy";
+          document.getElementById('signalDirection').textContent = "🟢 BUY XAU/USD";
+          document.getElementById('signalReason').textContent = "DXY & Yields aligned for Gold Buy (" + data.confidence + "% sync)";
+        } else if (data.signal === "SELL") {
+          resultBox.className = "signal-result signal-sell";
+          document.getElementById('signalDirection').textContent = "🔴 SELL XAU/USD";
+          document.getElementById('signalReason').textContent = "DXY & Yields aligned for Gold Sell (" + data.confidence + "% sync)";
+        } else {
+          resultBox.className = "signal-result signal-wait";
+          document.getElementById('signalDirection').textContent = "🟡 WAIT — NO TRADE";
+          document.getElementById('signalReason').textContent = data.session.name;
+        }
+
+        document.getElementById('lvlEntry').textContent = data.levels.entry;
+        document.getElementById('lvlSL').textContent = data.levels.stop_loss || "--";
+        document.getElementById('lvlTP').textContent = data.levels.take_profit || "--";
+
+        const items = document.querySelectorAll('.check-item');
+        data.checks.forEach(function(chk, idx) {
+          if (items[idx]) {
+            items[idx].querySelector('.check-icon').textContent = chk.passed ? "✅" : "❌";
+            items[idx].querySelector('.check-desc').textContent = chk.detail;
+          }
+        });
+      } catch (err) {
+        atom.classList.remove('spinning');
+        title.textContent = "Python Brain Offline";
+        sub.textContent = "Make sure uvicorn is running in cmd";
+      }
+    }
+  </script>
+</body>
+</html>
