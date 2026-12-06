@@ -1,16 +1,16 @@
 import asyncio
 import os
+import urllib.parse
+import urllib.request
 from datetime import datetime
+
 import numpy as np
 import pandas as pd
 import pytz
-import urllib.request
-import urllib.parse
-import json
+import yfinance as yf
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-import yfinance as yf
 
 app = FastAPI(title="Gold Mirror Signal Engine")
 
@@ -21,16 +21,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
-CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 LAST_ALERT_KEY = ""
 
 
 def send_telegram_message(text: str):
     if not BOT_TOKEN or not CHAT_ID:
-        return False, "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID"
+        return False, "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Render Environment"
     try:
-        url = f"https://telegram.org{BOT_TOKEN}/sendMessage"
+        url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
         payload = urllib.parse.urlencode({
             "chat_id": CHAT_ID,
             "text": text,
@@ -55,7 +55,7 @@ def test_alert():
     msg = (
         f"👑 <b>Gold Mirror BOT — Alert System Active!</b>\n"
         f"🕒 Time: <b>{now_str}</b> (Ghana Time)\n"
-        f"🔥 Monitoring London (08:00–11:30) & NY (14:30–16:30) Killzones.\n"
+        f"🔥 Monitoring London (08:00–11:30) &amp; NY (14:30–16:30) Killzones.\n"
         f"✅ You will receive instant BUY/SELL alerts when all mirrors align."
     )
     ok, detail = send_telegram_message(msg)
@@ -248,3 +248,52 @@ def generate_gold_signal(timeframe: str = "15m"):
             elif mirror_sell:
                 signal = "SELL"
                 sl = round(max(float(last_gold["High"]), asian_high) + 1.5, 2)
+                risk = max(sl - entry_price, 3.0)
+                tp = round(entry_price - (risk * 2.0), 2)
+
+        return {
+            "asset": "XAU/USD",
+            "timeframe": timeframe,
+            "signal": signal,
+            "confidence": confidence,
+            "session": session,
+            "levels": {"entry": entry_price, "stop_loss": sl, "take_profit": tp},
+            "checks": checks,
+        }
+    except Exception as exc:
+        return fallback_payload(timeframe, session, f"Safe fallback ({type(exc).__name__})")
+
+
+async def killzone_alert_worker():
+    global LAST_ALERT_KEY
+    while True:
+        try:
+            gmt = pytz.timezone("GMT")
+            now = datetime.now(gmt)
+            if now.minute in (0, 15, 30, 45) and now.second < 15:
+                result = generate_gold_signal("15m")
+                sig = result.get("signal")
+                if sig in ("BUY", "SELL"):
+                    alert_key = f"{now.strftime('%Y-%m-%d %H:%M')}_{sig}"
+                    if alert_key != LAST_ALERT_KEY:
+                        LAST_ALERT_KEY = alert_key
+                        lvl = result["levels"]
+                        emoji = "🟢" if sig == "BUY" else "🔴"
+                        msg = (
+                            f"{emoji} <b>XAU/USD {sig} SIGNAL ({result['confidence']}% Sync)</b>\n"
+                            f"🕒 <b>{result['session']['name']}</b> ({result['session']['time_gmt']})\n\n"
+                            f"🎯 <b>Entry:</b> {lvl['entry']}\n"
+                            f"🛑 <b>Stop Loss:</b> {lvl['stop_loss']}\n"
+                            f"✅ <b>Take Profit:</b> {lvl['take_profit']}\n\n"
+                            f"<i>Open Gold Scanner in Telegram to calculate your Exness lot size!</i>"
+                        )
+                        send_telegram_message(msg)
+                        await asyncio.sleep(20)
+        except Exception:
+            pass
+        await asyncio.sleep(10)
+
+
+@app.on_event("startup")
+async def start_background_tasks():
+    asyncio.create_task(killzone_alert_worker())
