@@ -1,11 +1,16 @@
+import asyncio
+import os
 from datetime import datetime
 import numpy as np
 import pandas as pd
 import pytz
-import yfinance as yf
+import urllib.request
+import urllib.parse
+import json
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+import yfinance as yf
 
 app = FastAPI(title="Gold Mirror Signal Engine")
 
@@ -16,10 +21,45 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
+LAST_ALERT_KEY = ""
+
+
+def send_telegram_message(text: str):
+    if not BOT_TOKEN or not CHAT_ID:
+        return False, "Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID"
+    try:
+        url = f"https://telegram.org{BOT_TOKEN}/sendMessage"
+        payload = urllib.parse.urlencode({
+            "chat_id": CHAT_ID,
+            "text": text,
+            "parse_mode": "HTML",
+        }).encode("utf-8")
+        req = urllib.request.Request(url, data=payload, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return True, resp.read().decode("utf-8")
+    except Exception as exc:
+        return False, str(exc)
+
 
 @app.get("/")
 def serve_home():
     return FileResponse("index.html")
+
+
+@app.get("/api/test-alert")
+def test_alert():
+    gmt = pytz.timezone("GMT")
+    now_str = datetime.now(gmt).strftime("%H:%M GMT")
+    msg = (
+        f"👑 <b>Gold Mirror BOT — Alert System Active!</b>\n"
+        f"🕒 Time: <b>{now_str}</b> (Ghana Time)\n"
+        f"🔥 Monitoring London (08:00–11:30) & NY (14:30–16:30) Killzones.\n"
+        f"✅ You will receive instant BUY/SELL alerts when all mirrors align."
+    )
+    ok, detail = send_telegram_message(msg)
+    return {"sent": ok, "detail": detail}
 
 
 def get_ghana_session():
@@ -106,7 +146,7 @@ def fallback_payload(timeframe: str, session: dict, reason: str):
         "signal": "WAIT",
         "confidence": 0,
         "session": session,
-        "levels": {"entry": 4606.85, "stop_loss": None, "take_profit": None},
+        "levels": {"entry": 0.0, "stop_loss": None, "take_profit": None},
         "checks": [
             {"id": "session", "label": "Session Window", "passed": session["is_killzone"], "detail": session["name"]},
             {"id": "gold", "label": "Gold (C vs O)", "passed": False, "detail": reason},
@@ -208,17 +248,3 @@ def generate_gold_signal(timeframe: str = "15m"):
             elif mirror_sell:
                 signal = "SELL"
                 sl = round(max(float(last_gold["High"]), asian_high) + 1.5, 2)
-                risk = max(sl - entry_price, 3.0)
-                tp = round(entry_price - (risk * 2.0), 2)
-
-        return {
-            "asset": "XAU/USD",
-            "timeframe": timeframe,
-            "signal": signal,
-            "confidence": confidence,
-            "session": session,
-            "levels": {"entry": entry_price, "stop_loss": sl, "take_profit": tp},
-            "checks": checks,
-        }
-    except Exception as exc:
-        return fallback_payload(timeframe, session, f"Safe fallback ({type(exc).__name__})")
